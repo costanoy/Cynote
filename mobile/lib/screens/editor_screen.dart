@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../icons.dart';
+import '../lists.dart';
 import '../models/note.dart';
 import '../sync/cloud_sync.dart';
 import '../theme.dart';
@@ -60,6 +61,13 @@ enum _Format {
   /// current date and time at the cursor".
   final String? linePrefix;
   const _Format(this.label, this.linePrefix);
+
+  ListKind? get kind => switch (this) {
+    _Format.bullets => ListKind.bullets,
+    _Format.numbered => ListKind.numbered,
+    _Format.checkbox => ListKind.checkbox,
+    _Format.dateTime => null,
+  };
 
   Widget get icon => switch (this) {
     _Format.bullets => const BulletListIcon(),
@@ -167,21 +175,33 @@ class _EditorScreenState extends State<EditorScreen> {
     final text = _bodyController.text;
     final selection = _bodyController.selection;
     final caret = selection.isValid ? selection.baseOffset.clamp(0, text.length) : text.length;
-    final String insert;
-    final int at;
+    String insert;
+    int at;
+    var remove = 0;
     if (format.linePrefix != null) {
       insert = format.linePrefix!;
-      at = caret == 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1;
+      final lineStart = caret == 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1;
+      var lineEnd = text.indexOf('\n', lineStart);
+      if (lineEnd < 0) lineEnd = text.length;
+      // A line that is already an item: the same kind comes off, another
+      // kind is swapped in, both after the item's indentation.
+      final existing = listMarker(text.substring(lineStart, lineEnd));
+      at = lineStart + (existing?.indent.length ?? 0);
+      if (existing != null) {
+        remove = existing.marker.length;
+        if (existing.kind == format.kind) insert = '';
+      }
     } else {
       final now = DateTime.now();
       String two(int n) => n.toString().padLeft(2, '0');
       insert = '${two(now.day)}/${two(now.month)}/${now.year}, ${two(now.hour)}:${two(now.minute)}';
       at = caret;
     }
-    final next = text.substring(0, at) + insert + text.substring(at);
+    final next = text.substring(0, at) + insert + text.substring(at + remove);
+    final moved = caret >= at + remove ? caret - remove + insert.length : (caret < at ? caret : at + insert.length);
     _bodyController.value = TextEditingValue(
       text: next,
-      selection: TextSelection.collapsed(offset: caret + insert.length),
+      selection: TextSelection.collapsed(offset: moved.clamp(0, next.length)),
     );
     widget.onBodyChanged(next);
     _bodyFocus.requestFocus();
@@ -274,6 +294,7 @@ class _EditorScreenState extends State<EditorScreen> {
                   textCapitalization: TextCapitalization.sentences,
                   maxLines: null,
                   minLines: rows,
+                  inputFormatters: [ListContinuationFormatter()],
                   style: CyNoteType.style(c.ink),
                   strutStyle: CyNoteType.strut,
                   cursorColor: c.accent,

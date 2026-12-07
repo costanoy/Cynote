@@ -48,8 +48,13 @@ type Params = {
   activeTabRef: MutableRefObject<number>;
   setActiveTab: Dispatch<SetStateAction<number>>;
   makeBlankTab: (deviceId: string) => TabData;
+  /** Notes kept on this device without a tab ("Outras notas"). */
+  shelfRef: MutableRefObject<TabData[]>;
+  setShelf: Dispatch<SetStateAction<TabData[]>>;
   /** Tabs closed because the note was deleted on another device. */
   onTabsRemoved?: (tabs: TabData[]) => void;
+  /** Notes new to this device were put on the shelf (first sync with a code). */
+  onShelved?: (count: number) => void;
 };
 
 function randomBytes(n: number): Uint8Array {
@@ -112,6 +117,9 @@ export function useCloudSync(params: Params): CloudSyncApi {
     const state = stateRef.current;
     const stale = () => epoch !== epochRef.current;
     const force = Date.now() - lastFullReadRef.current > FULL_READ_EVERY_MS;
+    // The first cycle with this code brings every note there is: those wait on
+    // the shelf instead of each opening a tab.
+    const shelveNew = !state.v1Imported;
 
     const label = setTimeout(() => {
       if (!stale()) setStatus((s) => (s.phase === "syncing" ? s : { ...s, phase: "syncing" }));
@@ -124,7 +132,7 @@ export function useCloudSync(params: Params): CloudSyncApi {
         deviceId,
         state,
         force,
-        readLocal: () => toLocalNotes(paramsRef.current.tabsRef.current),
+        readLocal: () => toLocalNotes(paramsRef.current.tabsRef.current, paramsRef.current.shelfRef.current),
         isCancelled: stale,
         saveState: (s) => {
           if (!stale()) persist(s);
@@ -132,18 +140,34 @@ export function useCloudSync(params: Params): CloudSyncApi {
         apply: (plan) => {
           const p = paramsRef.current;
           const base = p.tabsRef.current;
+          const shelfBase = p.shelfRef.current;
           const makeBlank = () => p.makeBlankTab(deviceId);
-          const r = applyToTabs(base, plan, makeBlank);
+          const options = { shelveNew };
+          const r = applyToTabs(base, plan, makeBlank, shelfBase, options);
+          // The lists may have changed since they were read (an edit still
+          // waiting for its render, a note just taken off the shelf): apply
+          // again on whatever is there by then, and give back what has to be
+          // skipped because of that.
+          const lateSkips = (again: string[]) => {
+            for (const id of again) {
+              if (!r.skipped.includes(id)) queueMicrotask(() => plan.lateSkip(id));
+            }
+          };
+          if (r.shelf !== shelfBase) {
+            p.shelfRef.current = r.shelf;
+            p.setShelf((prev) => {
+              if (prev === shelfBase) return r.shelf;
+              const again = applyToTabs(p.tabsRef.current, plan, makeBlank, prev, options);
+              lateSkips(again.skipped);
+              return again.shelf;
+            });
+            if (r.shelved > 0) p.onShelved?.(r.shelved);
+          }
           if (r.tabs !== base) {
-            // The tabs may have changed since `base` (an edit still waiting for
-            // its render): apply again on whatever is there by then, and give
-            // back what has to be skipped because of that.
             p.setTabs((prev) => {
               if (prev === base) return r.tabs;
-              const again = applyToTabs(prev, plan, makeBlank);
-              for (const id of again.skipped) {
-                if (!r.skipped.includes(id)) queueMicrotask(() => plan.lateSkip(id));
-              }
+              const again = applyToTabs(prev, plan, makeBlank, p.shelfRef.current, options);
+              lateSkips(again.skipped);
               return again.tabs;
             });
             if (r.removed.length > 0) {

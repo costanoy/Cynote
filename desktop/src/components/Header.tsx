@@ -93,6 +93,7 @@ export function Header({
         <button
           className="icon-btn"
           onClick={onToggleSettings}
+          data-settings-toggle
           title={settingsOpen ? "Fechar configurações" : "Configurações"}
           aria-pressed={settingsOpen}
         >

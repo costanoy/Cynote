@@ -17,12 +17,12 @@ import { EditorView, keymap, type Command, type KeyBinding } from "@codemirror/v
 import {
   indentTransaction,
   insertLineTransaction,
-  newlineTransaction,
   outdentTransaction,
   selectLineSelection,
   smartHomeTarget,
   spansLines,
 } from "./helpers";
+import { insertDateTimeTransaction, newlineTransaction, toggleListTransaction, type ListKind } from "./lists";
 
 /** Tab: a real tab character at each cursor - or, when a selection covers
  * more than one line, indents every line it touches. */
@@ -52,6 +52,22 @@ export const outdentCommand: StateCommand = ({ state, dispatch }) => {
 export const enterCommand: StateCommand = ({ state, dispatch }) => {
   if (state.readOnly) return false;
   dispatch(state.update(newlineTransaction(state)));
+  return true;
+};
+
+/** Ctrl+Shift+8 / 7 / 9 and the menu: bullets, numbers, check boxes. */
+export function toggleList(kind: ListKind): StateCommand {
+  return ({ state, dispatch }) => {
+    if (state.readOnly) return false;
+    dispatch(state.update(toggleListTransaction(state, kind)));
+    return true;
+  };
+}
+
+/** F5, as in Notepad: the date and time at the cursor. */
+export const insertDateTime: StateCommand = ({ state, dispatch }) => {
+  if (state.readOnly) return false;
+  dispatch(state.update(insertDateTimeTransaction(state)));
   return true;
 };
 
@@ -127,6 +143,10 @@ export function editorKeymap(hooks: KeymapHooks): Extension {
       preventDefault: true,
     },
     { key: "Enter", run: enterCommand },
+    { key: "Mod-Shift-8", run: toggleList("bullets"), preventDefault: true },
+    { key: "Mod-Shift-7", run: toggleList("numbered"), preventDefault: true },
+    { key: "Mod-Shift-9", run: toggleList("checkbox"), preventDefault: true },
+    { key: "F5", run: insertDateTime, preventDefault: true },
     { key: "Tab", run: tabCommand, shift: outdentCommand, preventDefault: true },
     { key: "Mod-]", run: indentCommand, preventDefault: true },
     { key: "Mod-[", run: outdentCommand, preventDefault: true },

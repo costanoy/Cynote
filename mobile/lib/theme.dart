@@ -61,18 +61,18 @@ class CyColors extends ThemeExtension<CyColors> {
   });
 
   static const light = CyColors(
-    page: Color(0xFFEDF2E8),
-    page2: Color(0xFFE1E8DB),
-    rule: Color(0xFFCBD9C6),
-    ink: Color(0xFF262B27),
-    inkSoft: Color(0xFF59625A),
-    inkFaint: Color(0xFF67716A),
-    accent: Color(0xFF2350C0),
+    page: Color(0xFFE3E8DE),
+    page2: Color(0xFFD7DED1),
+    rule: Color(0xFFC1CFBC),
+    ink: Color(0xFF1F2420),
+    inkSoft: Color(0xFF535C54),
+    inkFaint: Color(0xFF5F6962),
+    accent: Color(0xFF1D49B9),
     onAccent: Color(0xFFFFFFFF),
-    accentSoft: Color(0x242350C0), // rgba(35,80,192,.14)
-    selection: Color(0x382350C0), // rgba(35,80,192,.22)
+    accentSoft: Color(0x241D49B9), // rgba(29,73,185,.14)
+    selection: Color(0x381D49B9), // rgba(29,73,185,.22)
     margin: Color(0xFFC9463D),
-    marginInk: Color(0xFFB23A31),
+    marginInk: Color(0xFFAB332B),
     cover: Color(0xFF2F5240),
     coverInk: Color(0xFFE6EFE4),
     coverAlert: Color(0xFFFFD27A),
@@ -80,9 +80,9 @@ class CyColors extends ThemeExtension<CyColors> {
   );
 
   static const dark = CyColors(
-    page: Color(0xFF18201B),
-    page2: Color(0xFF111713),
-    rule: Color(0xFF26312A),
+    page: Color(0xFF111914),
+    page2: Color(0xFF0B100C),
+    rule: Color(0xFF1F2A23),
     ink: Color(0xFFDCE5DA),
     inkSoft: Color(0xFF9AA79B),
     inkFaint: Color(0xFF7C8A7F),

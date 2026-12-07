@@ -12,6 +12,14 @@ export interface SketchAnchor {
   line: number;
   /** How far below that line's top it starts, at the base text size. */
   dy: number;
+  /** Set when the drawing was made on the text itself (a word circled or
+   * underlined): the character of that line it sits on, counted from the
+   * line's start, and where its top-left corner is from that character's
+   * top-left, at the base text size. It then follows that word wherever the
+   * window's width wraps the line; `line`/`dy` and `x` remain the fallback. */
+  col?: number;
+  dx?: number;
+  rowDy?: number;
 }
 
 /** A drawing made in Note Styling, laid over the note.
@@ -77,6 +85,9 @@ export interface TabData {
   filePath?: string;
   /** True once the title was explicitly set (renamed, or saved to a file) - until then, the title is just a live suggestion derived from the first line typed. */
   titleIsCustom?: boolean;
+  /** Only in notes.json: the note is kept on this device without a tab
+   * ("Outras notas" in the tabs menu). Never set on a note in the app's state. */
+  shelved?: boolean;
 }
 
 export interface DeviceIdentity {

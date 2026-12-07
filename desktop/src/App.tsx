@@ -22,13 +22,17 @@ import { exportNoteAsTxt, saveNoteAsCynote, writeCynoteFile } from "./export";
 import { fileExists, onOpenNoteFile, readNoteFileRaw, takeStartupFile } from "./dashboardApi";
 import { planOpen, samePath } from "./noteFiles";
 import { parseNoteFile } from "./cynoteFormat";
-import { loadNotes, saveNotes } from "./notesStore";
+import { loadNotes, saveNotes, splitShelf } from "./notesStore";
 import { getDeviceIdentity } from "./deviceIdentity";
 import { useCloudSync } from "./sync/useCloudSync";
 import { dropDuplicateCopies } from "./sync/legacy";
+import { isBlankNote } from "./sync/reconcile";
 import { shiftSketchAnchors } from "./sketches";
 import { isDirty as isTabDirtyAgainst, snapshotOf, tabHasContent, type SavedSnapshot } from "./dirtyTracking";
 import { checkForUpdate, installUpdate, type Update } from "./updater";
+import { getActiveView } from "./editor/bridge";
+import { insertDateTime, toggleList } from "./editor/commands";
+import type { StateCommand } from "@codemirror/state";
 
 const UPDATE_CHECK_DELAY_MS = 4000;
 const UPDATE_RECHECK_MS = 6 * 60 * 60 * 1000;
@@ -120,6 +124,9 @@ function loadSpellCheckPref(): boolean {
 
 function App() {
   const [tabs, setTabs] = useState<TabData[]>([]);
+  // Notes kept on this device without a tab: what a new device brings in on
+  // its first sync, listed under "Outras notas" in the tabs menu.
+  const [shelf, setShelf] = useState<TabData[]>([]);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(0);
   const [drawingOpen, setDrawingOpen] = useState(false);
@@ -216,6 +223,10 @@ function App() {
   // cycle was in flight.
   const tabsRef = useRef<TabData[]>(tabs);
   tabsRef.current = tabs;
+  const shelfRef = useRef<TabData[]>(shelf);
+  shelfRef.current = shelf;
+  /** Everything this device keeps, written to notes.json. */
+  const persistNotes = () => saveNotes(tabsRef.current, shelfRef.current);
 
   // Tracks, per tab, the title/body/sketches as they were the last time this
   // device actually wrote them to a real file (or as loaded at launch, which
@@ -255,7 +266,16 @@ function App() {
     activeTabRef,
     setActiveTab,
     makeBlankTab,
+    shelfRef,
+    setShelf,
     onTabsRemoved: (removed) => closedTabsRef.current.push(...removed),
+    onShelved: (count) =>
+      showToast(
+        count === 1
+          ? "Uma nota chegou da nuvem. Ela fica em Outras notas, no menu das guias."
+          : `${count} notas chegaram da nuvem. Elas ficam em Outras notas, no menu das guias.`,
+        { label: "Ver", run: () => setTabsMenuOpen(true) },
+      ),
   });
 
   useEffect(() => {
@@ -264,7 +284,9 @@ function App() {
       const saved = await loadNotes(identity.deviceId);
       const deduped = saved ? dropDuplicateCopies(saved) : null;
       if (deduped) cloudSync.ignoreNotes(deduped.removedIds);
-      const initial = deduped && deduped.tabs.length > 0 ? deduped.tabs : [makeBlankTab(identity.deviceId)];
+      const { tabs: open, shelf: kept } = splitShelf(deduped?.tabs ?? []);
+      const initial = open.length > 0 ? open : [makeBlankTab(identity.deviceId)];
+      setShelf(kept);
       // Whatever was loaded from notes.json is durably on disk already -
       // start every tab clean, not flagged as having unsaved changes.
       initial.forEach((t) => savedSnapshots.current.set(t.id, snapshotOf(t)));
@@ -301,7 +323,7 @@ function App() {
       saveTimerRef.current = null;
     }
     setSyncStatus("syncing");
-    saveNotes(tabsRef.current).then(async () => {
+    persistNotes().then(async () => {
       setSyncStatus("synced");
       cloudSync.syncNow();
 
@@ -321,7 +343,7 @@ function App() {
     if (!loaded) return;
     setSyncStatus("syncing");
     saveTimerRef.current = setTimeout(() => {
-      saveNotes(tabs).then(() => {
+      persistNotes().then(() => {
         setSyncStatus("synced");
         cloudSync.syncNow();
       });
@@ -330,7 +352,7 @@ function App() {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabs, loaded]);
+  }, [tabs, shelf, loaded]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -367,6 +389,7 @@ function App() {
         const count = tabsRef.current.length;
         if (count <= 1) return;
         setTabsMenuOpen(false);
+        setShowSettings(false);
         setActiveTab((prev) => (e.shiftKey ? (prev - 1 + count) % count : (prev + 1) % count));
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "t") {
         e.preventDefault();
@@ -401,6 +424,7 @@ function App() {
   const selectTab = (i: number) => {
     setActiveTab(i);
     setTabsMenuOpen(false);
+    setShowSettings(false);
   };
 
   const reorderTabs = (from: number, to: number) => {
@@ -439,10 +463,39 @@ function App() {
     if (tab) restoreTab(tab);
   };
 
+  /** Moves a note from the shelf to the end of the tabs, without selecting it.
+   * The refs move at once, so code right after this already sees the tab. */
+  const takeFromShelf = (id: string): TabData | null => {
+    const note = shelfRef.current.find((n) => n.id === id);
+    if (!note) return null;
+    shelfRef.current = shelfRef.current.filter((n) => n.id !== id);
+    setShelf((prev) => prev.filter((n) => n.id !== id));
+    markSaved(note);
+    if (!tabsRef.current.some((t) => t.id === id)) tabsRef.current = [...tabsRef.current, note];
+    setTabs((prev) => (prev.some((t) => t.id === id) ? prev : [...prev, note]));
+    return note;
+  };
+
+  /** "Outras notas": opens a note from the shelf in a tab of its own. A lone
+   * empty tab (what a new device starts with) gives way to it. */
+  const openShelved = (id: string) => {
+    const lone = tabsRef.current.length === 1 ? tabsRef.current[0] : null;
+    const replaceLone = !!lone && isBlankNote(lone) && lone.sketches.length === 0 && !lone.filePath;
+    if (!takeFromShelf(id)) return;
+    if (replaceLone) {
+      tabsRef.current = tabsRef.current.filter((t) => t.id !== lone.id);
+      setTabs((prev) => (prev.length > 1 ? prev.filter((t) => t.id !== lone.id) : prev));
+    }
+    setActiveTab(tabsRef.current.findIndex((t) => t.id === id));
+    setTabsMenuOpen(false);
+    setShowSettings(false);
+  };
+
   const addTab = () => {
     if (!deviceId) return;
     // tabsRef (not the closure's `tabs`) so this stays correct even called
     // from a long-lived handler like the Ctrl+N shortcut below.
+    setShowSettings(false);
     setActiveTab(tabsRef.current.length);
     setTabs((prev) => [...prev, makeBlankTab(deviceId)]);
   };
@@ -450,6 +503,7 @@ function App() {
   // Reached from the Dashboard window: focus the tab if this file is already
   // open, otherwise read it fresh and open it linked (Ctrl+S keeps saving here).
   const openNoteFile = async (path: string) => {
+    setShowSettings(false);
     const alreadyOpen = tabsRef.current.findIndex((t) => samePath(t.filePath, path));
     if (alreadyOpen !== -1) {
       setActiveTab(alreadyOpen);
@@ -458,6 +512,9 @@ function App() {
     if (!deviceId) return;
     const raw = await readNoteFileRaw(path);
     const { title, body, meta } = parseNoteFile(raw, basenameNoExt(path));
+    // The file's note may be on the shelf: bring it to the tabs first, so it
+    // is linked to the file instead of opened a second time.
+    if (meta?.id) takeFromShelf(meta.id);
     // A .cyte file carries its own stable id - reusing it is what lets sync
     // recognize "this file IS that note" across reopens and devices. When
     // that id is already in use, planOpen tells a renamed/moved file apart
@@ -611,6 +668,30 @@ function App() {
     };
   }, [loaded]);
 
+  // Settings close on any press outside them (a tab, the title strip, the
+  // status bar), not only on their own button. Dialogs and the settings
+  // button itself are left to their own handlers.
+  useEffect(() => {
+    if (!showSettings) return;
+    const onPress = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target?.closest) return;
+      if (target.closest(".settings-wrap, .dialog-scrim, [data-settings-toggle]")) return;
+      setShowSettings(false);
+    };
+    window.addEventListener("pointerdown", onPress, true);
+    return () => window.removeEventListener("pointerdown", onPress, true);
+  }, [showSettings]);
+
+  /** A menu entry acting on the note: runs the editor command, then gives
+   * the editor its focus back. */
+  const runOnNote = (command: StateCommand) => {
+    const view = getActiveView();
+    if (!view) return;
+    command({ state: view.state, dispatch: view.dispatch });
+    view.focus();
+  };
+
   const cancelUpdatePrompt = () => setUpdatePromptOpen(false);
 
   const startUpdate = () => {
@@ -648,7 +729,9 @@ function App() {
         // Closing a note deletes it on every device that shares the code.
         cloudSync.noteDeleted(closing.id);
         closedTabsRef.current.push(closing);
-        if (tabHasContent(closing)) {
+        // A note saved to a file on this computer is still there: nothing to undo.
+        const keptInFile = !!closing.filePath && !isTabDirty(closing);
+        if (tabHasContent(closing) && !keptInFile) {
           showToast("Nota apagada.", {
             label: "Desfazer",
             run: () => {
@@ -676,7 +759,7 @@ function App() {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
       setSyncStatus("syncing");
-      saveNotes(tabsRef.current).then(() => {
+      persistNotes().then(() => {
         setSyncStatus("synced");
         cloudSync.syncNow();
         removeTab();
@@ -918,6 +1001,10 @@ function App() {
         onToggleMaximize={toggleMaximizeAppWindow}
         onClose={hideAppWindow}
         extraMenuItems={[
+          { label: "Lista com marcadores", key: "Ctrl+Shift+8", run: () => runOnNote(toggleList("bullets")), separatorBefore: true },
+          { label: "Lista numerada", key: "Ctrl+Shift+7", run: () => runOnNote(toggleList("numbered")) },
+          { label: "Caixa de seleção", key: "Ctrl+Shift+9", run: () => runOnNote(toggleList("checkbox")) },
+          { label: "Inserir data e hora", key: "F5", run: () => runOnNote(insertDateTime) },
           { label: "Quebra de linha", key: "Alt+Z", checked: wordWrap, run: () => setWordWrap((v) => !v), separatorBefore: true },
           { label: "Números de linha", checked: lineNumbers, run: () => setLineNumbers((v) => !v) },
           { label: "Modo leitura", checked: readingMode, run: () => setReadingMode((v) => !v) },
@@ -927,6 +1014,8 @@ function App() {
         tabs={tabs}
         activeTab={activeTab}
         tabsMenuOpen={tabsMenuOpen}
+        shelf={shelf}
+        onOpenShelved={openShelved}
         onSelect={selectTab}
         onClose={closeTab}
         onReorder={reorderTabs}

@@ -119,14 +119,6 @@ RemoteNote? validRemote(Object? v) {
   return RemoteNote(t: t, b: b, u: u.toInt(), d: d, p: p as String?, x: x == true);
 }
 
-bool _hasUniqueLines(String loser, String winner) {
-  if (loser.trim().isEmpty) return false;
-  final kept = winner.split('\n').map((l) => l.trim()).toSet();
-  return loser.split('\n').any((l) => l.trim().isNotEmpty && !kept.contains(l.trim()));
-}
-
-String conflictTitle(String title) => '${title.trim().isEmpty ? 'Sem título' : title.trim()} (conflito)';
-
 class _Side {
   final String title;
   final String body;
@@ -167,14 +159,6 @@ ReconcileOutput reconcile({
   RemoteNote toRemote(_Side s, String p) => s.deleted
       ? RemoteNote(t: '', b: '', u: s.u, d: me, p: p, x: true)
       : RemoteNote(t: s.title, b: s.body, u: s.u, d: me, p: p);
-
-  void addCopy(String title, String body) {
-    final id = newId();
-    final copy = LocalNote(id: id, title: conflictTitle(title), body: body, u: now);
-    out.upserts.add(copy);
-    out.push[id] = toRemote(_Side(copy.title, copy.body, copy.u, false), '');
-    out.base[id] = BaseEntry(noteHash(copy.title, copy.body, false), true);
-  }
 
   final sorted = ids.toList()..sort();
   for (final id in sorted) {
@@ -248,16 +232,15 @@ ReconcileOutput reconcile({
       continue;
     }
 
-    // Both edited: the later edit stays, the other text survives as a copy.
+    // Both edited: the later edit stays. No "(conflito)" copy of the other
+    // text is made: the owner found them noise and deleted them unread.
     final localWins = l.u > r.u || (l.u == r.u && hL.compareTo(hR) > 0);
     if (localWins) {
       out.push[id] = toRemote(l, hR);
       out.base[id] = BaseEntry(hL, true);
-      if (_hasUniqueLines(r.b, l.body)) addCopy(r.t, r.b);
     } else {
       out.base[id] = BaseEntry(hR, false);
       out.upserts.add(fromRemote());
-      if (_hasUniqueLines(l.body, r.b)) addCopy(l.title, l.body);
     }
   }
 

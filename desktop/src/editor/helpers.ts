@@ -127,19 +127,6 @@ export function indentOf(text: string, upTo = Infinity): string {
   return (/^[ \t]*/.exec(text)?.[0] ?? "").slice(0, upTo);
 }
 
-/** Enter: a line break plus the current line's indentation, at every cursor. */
-export function newlineTransaction(state: EditorState): TransactionSpec {
-  const spec = state.changeByRange((range) => {
-    const line = state.doc.lineAt(range.from);
-    const insert = "\n" + indentOf(line.text, range.from - line.from);
-    return {
-      changes: { from: range.from, to: range.to, insert },
-      range: EditorSelection.cursor(range.from + insert.length),
-    };
-  });
-  return { ...spec, scrollIntoView: true, userEvent: "input" };
-}
-
 /** Ctrl+Enter / Ctrl+Shift+Enter: an empty line below / above each cursor's
  * line (once per line), with the cursor on it. */
 export function insertLineTransaction(state: EditorState, where: "below" | "above"): TransactionSpec {

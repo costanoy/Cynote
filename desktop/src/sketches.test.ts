@@ -85,3 +85,49 @@ describe("shiftSketchAnchors", () => {
     expect(shiftSketchAnchors(undefined, body, "x")).toBeUndefined();
   });
 });
+
+describe("drawings made on the text", () => {
+  const body = ["Lista", "Comprar pão e leite", "Ligar"].join("\n");
+  // A circle around "leite": line 1, column 14.
+  const onWord: NoteSketch = { ...sketch("leite"), anchor: { line: 1, dy: 2, col: 14, dx: -3, rowDy: -2 } };
+  const at = (list: NoteSketch[]) => [list[0].anchor?.line, list[0].anchor?.col];
+  const wordAt = (text: string, list: NoteSketch[]) => {
+    const [line, col] = at(list);
+    return text.split("\n")[line!].slice(col!, col! + 5);
+  };
+
+  it("keeps the character and the offset from it", () => {
+    const [s] = safeSketches([onWord]);
+    expect(s.anchor).toEqual({ line: 1, dy: 2, col: 14, dx: -3, rowDy: -2 });
+  });
+
+  it("drops a half-written character anchor, keeping the line", () => {
+    const [s] = safeSketches([{ ...sketch("a"), anchor: { line: 1, dy: 2, col: 4 } }]);
+    expect(s.anchor).toEqual({ line: 1, dy: 2 });
+  });
+
+  it("follows its word when text is typed before it on the same line", () => {
+    const next = body.replace("pão", "pão, café");
+    expect(wordAt(next, shiftSketchAnchors([onWord], body, next))).toBe("leite");
+  });
+
+  it("follows its word onto another line", () => {
+    const next = body.replace("pão e ", "pão e\n");
+    const list = shiftSketchAnchors([onWord], body, next);
+    expect(at(list)).toEqual([2, 0]);
+    expect(wordAt(next, list)).toBe("leite");
+    const above = "Título\n\n" + body;
+    expect(wordAt(above, shiftSketchAnchors([onWord], body, above))).toBe("leite");
+  });
+
+  it("stays put for edits after it", () => {
+    const list = [onWord];
+    expect(shiftSketchAnchors(list, body, body + " amanhã")).toBe(list);
+    expect(shiftSketchAnchors(list, body, body.replace("leite", "leite integral"))).toBe(list);
+  });
+
+  it("settles where its word was when the word is deleted", () => {
+    const next = body.replace(" e leite", "");
+    expect(at(shiftSketchAnchors([onWord], body, next))).toEqual([1, 11]);
+  });
+});

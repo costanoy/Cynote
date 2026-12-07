@@ -90,6 +90,26 @@ export function SketchView({
     };
   }, [canvases, sketch.id]);
 
+  // Sharpness: the canvas is exactly as many CSS px as its pixels cover on
+  // screen, and nudged (less than a pixel) onto the screen's pixel grid.
+  // Otherwise a fractional position or display scale (125%, 150%) has the
+  // browser resample it, and the ink comes out soft.
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    const wrap = canvas?.parentElement;
+    if (!canvas || !wrap) return;
+    const snap = () => {
+      const ratio = window.devicePixelRatio || 1;
+      const box = wrap.getBoundingClientRect();
+      const dx = Math.round(box.left * ratio) / ratio - box.left;
+      const dy = Math.round(box.top * ratio) / ratio - box.top;
+      canvas.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : "";
+    };
+    snap();
+    window.addEventListener("resize", snap);
+    return () => window.removeEventListener("resize", snap);
+  }, [rect.left, rect.top, rect.width, rect.height]);
+
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -98,6 +118,8 @@ export function SketchView({
     const h = Math.max(1, Math.round(rect.height * ratio));
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
+    canvas.style.width = w / ratio + "px";
+    canvas.style.height = h / ratio + "px";
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

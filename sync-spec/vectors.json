@@ -1,5 +1,5 @@
 {
-  "description": "Shared test vectors for Cynote sync v2 reconcile(). Both desktop/src/sync/reconcile.ts and mobile/lib/sync/reconcile.dart must produce `expected` from `input`. newId() returns c1, c2, ... in call order. Generated from the TypeScript reference; every case was reviewed by hand.",
+  "description": "Shared test vectors for Cynote sync v2 reconcile(). Both desktop/src/sync/reconcile.ts and mobile/lib/sync/reconcile.dart must produce `expected` from `input`. Generated from the TypeScript reference; every case was reviewed by hand.",
   "tombstoneHash": "79b141b4",
   "hashExamples": [
     {
@@ -508,7 +508,7 @@
     },
     {
       "name": "both-edited-remote-newer",
-      "why": "Both edited: the later edit stays and this device's text becomes a copy.",
+      "why": "Both edited: the later edit stays, and no conflict copy is made.",
       "input": {
         "me": "A",
         "now": 5000,
@@ -545,40 +545,22 @@
             "title": "Roteiro",
             "body": "abertura\nmeio\nfala remota",
             "u": 300
-          },
-          {
-            "id": "c1",
-            "title": "Roteiro (conflito)",
-            "body": "abertura\nmeio\nfala local",
-            "u": 5000
           }
         ],
         "removals": [],
         "undeletes": [],
-        "push": {
-          "c1": {
-            "t": "Roteiro (conflito)",
-            "b": "abertura\nmeio\nfala local",
-            "u": 5000,
-            "d": "A",
-            "p": ""
-          }
-        },
+        "push": {},
         "base": {
           "n1": {
             "h": "f63f6bcf",
             "m": false
-          },
-          "c1": {
-            "h": "1a01e76b",
-            "m": true
           }
         }
       }
     },
     {
       "name": "both-edited-local-newer",
-      "why": "Both edited, this one later: upload it and keep the other text as a copy.",
+      "why": "Both edited, this one later: upload it; the other text is not kept as a copy.",
       "input": {
         "me": "A",
         "now": 5000,
@@ -609,14 +591,7 @@
         }
       },
       "expected": {
-        "upserts": [
-          {
-            "id": "c1",
-            "title": "Roteiro (conflito)",
-            "body": "abertura\nmeio\nfala remota",
-            "u": 5000
-          }
-        ],
+        "upserts": [],
         "removals": [],
         "undeletes": [],
         "push": {
@@ -626,22 +601,11 @@
             "u": 400,
             "d": "A",
             "p": "f63f6bcf"
-          },
-          "c1": {
-            "t": "Roteiro (conflito)",
-            "b": "abertura\nmeio\nfala remota",
-            "u": 5000,
-            "d": "A",
-            "p": ""
           }
         },
         "base": {
           "n1": {
             "h": "8115b6a0",
-            "m": true
-          },
-          "c1": {
-            "h": "0ac0140a",
             "m": true
           }
         }
@@ -649,7 +613,7 @@
     },
     {
       "name": "both-edited-loser-has-nothing-new",
-      "why": "No copy when every line of the losing text is in the winner.",
+      "why": "The later edit stays; there are never conflict copies.",
       "input": {
         "me": "A",
         "now": 5000,
@@ -738,40 +702,22 @@
             "title": "Lista",
             "body": "x\nremoto",
             "u": 500
-          },
-          {
-            "id": "c1",
-            "title": "Lista (conflito)",
-            "body": "x\nlocal",
-            "u": 5000
           }
         ],
         "removals": [],
         "undeletes": [],
-        "push": {
-          "c1": {
-            "t": "Lista (conflito)",
-            "b": "x\nlocal",
-            "u": 5000,
-            "d": "A",
-            "p": ""
-          }
-        },
+        "push": {},
         "base": {
           "n1": {
             "h": "5038fc02",
             "m": false
-          },
-          "c1": {
-            "h": "fb5c28ce",
-            "m": true
           }
         }
       }
     },
     {
       "name": "own-push-overwritten-is-a-conflict",
-      "why": "Our upload was replaced by an edit that never saw it: treated as a conflict, nothing lost.",
+      "why": "Our upload was replaced by an edit that never saw it: treated as a conflict, and the later edit stays.",
       "input": {
         "me": "A",
         "now": 5000,
@@ -808,33 +754,15 @@
             "title": "Lista",
             "body": "a\ndeles",
             "u": 300
-          },
-          {
-            "id": "c1",
-            "title": "Lista (conflito)",
-            "body": "a\nnosso",
-            "u": 5000
           }
         ],
         "removals": [],
         "undeletes": [],
-        "push": {
-          "c1": {
-            "t": "Lista (conflito)",
-            "b": "a\nnosso",
-            "u": 5000,
-            "d": "A",
-            "p": ""
-          }
-        },
+        "push": {},
         "base": {
           "n1": {
             "h": "9af85c88",
             "m": false
-          },
-          "c1": {
-            "h": "af8a4628",
-            "m": true
           }
         }
       }

@@ -411,7 +411,7 @@ void main() {
   });
 
   group('conflicts', () {
-    test('the later edit stays and the other text survives as a copy', () async {
+    test('the later edit stays, with no conflict copy', () async {
       final c = await joined(withNotes: [note('n1', 'Compras', 'pão', updatedAt: 100)]);
 
       // Both sides edit what they last agreed on; the other device edited later.
@@ -421,10 +421,8 @@ void main() {
 
       final winner = notes.firstWhere((n) => n.id == 'n1');
       expect(winner.body, 'pão\novos');
-      final copy = notes.firstWhere((n) => n.id == 'copy1');
-      expect(copy.title, 'Compras (conflito)');
-      expect(copy.body, 'pão\nleite');
-      expect(server.notes.keys.toSet(), {'n1', 'copy1'});
+      expect(notes.map((n) => n.id), ['n1']);
+      expect(server.notes.keys.toSet(), {'n1'});
     });
   });
 

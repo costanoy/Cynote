@@ -24,6 +24,7 @@ function migrate(tabs: unknown[], fallbackDeviceId: string): TabData[] {
       // `filePath` was named `txtPath` before the .cyte format existed.
       filePath: t.filePath ?? t.txtPath,
       titleIsCustom: t.titleIsCustom,
+      shelved: t.shelved === true ? true : undefined,
     };
   });
 }
@@ -40,10 +41,25 @@ export async function loadNotes(fallbackDeviceId: string): Promise<TabData[] | n
   }
 }
 
-export async function saveNotes(tabs: TabData[]): Promise<void> {
+/** Splits what notes.json holds into the open tabs and the shelf, in order. */
+export function splitShelf(notes: TabData[]): { tabs: TabData[]; shelf: TabData[] } {
+  const tabs: TabData[] = [];
+  const shelf: TabData[] = [];
+  for (const n of notes) {
+    if (n.shelved) {
+      const { shelved: _, ...note } = n;
+      shelf.push(note);
+    } else tabs.push(n);
+  }
+  return { tabs, shelf };
+}
+
+/** Writes the tabs and, after them, the notes on the shelf. */
+export async function saveNotes(tabs: TabData[], shelf: TabData[] = []): Promise<void> {
   if (!isTauri()) return;
+  const notes = shelf.length > 0 ? [...tabs, ...shelf.map((n) => ({ ...n, shelved: true }))] : tabs;
   try {
-    await invoke("save_notes", { json: JSON.stringify(tabs) });
+    await invoke("save_notes", { json: JSON.stringify(notes) });
   } catch {
     // best-effort; nothing to surface to the user for a background autosave
   }

@@ -61,7 +61,7 @@ For each note id, with L = this device's version (live note, or a tombstone if i
 6. Our own upload was replaced by an edit that never saw it (`B.m` and `R.p != B.h`): treat as both changed.
 7. Both changed:
    - an edit beats a deletion;
-   - two edits: the later `u` stays (tie: larger hash); the losing text becomes a new note "<título> (conflito)" when it has a non-empty line missing from the winner. Only the device that resolves the conflict makes the copy, so there is never more than one.
+   - two edits: the later `u` stays (tie: larger hash). The other text is not kept: since December 2026 no "(conflito)" copies are made, because the owner found them noise.
 
 Base entries for uploaded notes only count once the upload succeeds.
 
@@ -70,7 +70,7 @@ Base entries for uploaded notes only count once the upload succeeds.
 1. No code: off.
 2. `GET /sync/{CODE}/v2/stamp.json`. If it equals `lastStamp` and `hasLocalChanges()` is false: done (one tiny request).
 3. First cycle on this device with this code: import v1 slots (`GET /sync/{CODE}.json?shallow=true`, then each other device's `notes`), adding notes this device does not have and has not deleted or ignored.
-4. `GET /sync/{CODE}/v2/notes.json`, `reconcile()`, apply the result locally. A note the user edited while the request was in flight is left alone and its base is not advanced, so the next cycle sees the conflict.
+4. `GET /sync/{CODE}/v2/notes.json`, `reconcile()`, apply the result locally. A note the user edited while the request was in flight is left alone and its base is not advanced, so the next cycle sees the conflict. On the computer, the notes that the first cycle with a code brings in (`v1Imported` still false) do not open as tabs: they wait on the shelf, "Outras notas" in the tabs menu, and still sync like any other note. Later new notes open as tabs.
 5. If there is anything to upload: one `PATCH /sync/{CODE}/v2.json` with `"notes/{id}": {...}` entries plus `"stamp": {".sv": "timestamp"}`.
 6. Read the stamp again, save the state file.
 

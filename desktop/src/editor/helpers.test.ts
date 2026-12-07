@@ -6,12 +6,12 @@ import {
   indentTransaction,
   insertLineTransaction,
   minimalChange,
-  newlineTransaction,
   outdentTransaction,
   selectLineSelection,
   smartHomeTarget,
   touchedLines,
 } from "./helpers";
+import { newlineTransaction } from "./lists";
 
 const make = (doc: string, ...ranges: [number, number?][]) =>
   EditorState.create({

@@ -4,6 +4,9 @@ import { ChevronDownIcon, CloseIcon, GripIcon, PlusIcon } from "../icons";
 
 type Props = {
   tabs: TabData[];
+  /** Notes kept here without a tab, listed under the open ones. */
+  shelf: TabData[];
+  onOpenShelved: (id: string) => void;
   activeTab: number;
   tabsMenuOpen: boolean;
   onSelect: (i: number) => void;
@@ -18,6 +21,8 @@ type Props = {
 
 export function TabBar({
   tabs,
+  shelf,
+  onOpenShelved,
   activeTab,
   tabsMenuOpen,
   onSelect,
@@ -63,6 +68,18 @@ export function TabBar({
     prevCount.current = tabs.length;
   }, [tabs.length]);
 
+  // The tab being shown is always in view: picked from the menu, reached
+  // with Ctrl+Tab or opened from "Outras notas", the row scrolls to it.
+  useEffect(() => {
+    const row = rowRef.current;
+    const tab = row?.children[activeTab] as HTMLElement | undefined;
+    if (!row || !tab) return;
+    const left = tab.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+    const right = left + tab.offsetWidth;
+    if (left < row.scrollLeft) row.scrollLeft = left;
+    else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth;
+  }, [activeTab, tabs.length]);
+
   useEffect(() => {
     if (renamingIndex !== null) {
       renameInputRef.current?.focus();
@@ -70,28 +87,53 @@ export function TabBar({
     }
   }, [renamingIndex]);
 
+  // Dragging the row pans it. The move and release are listened for on the
+  // window, so the pan keeps going when the pointer leaves the app while the
+  // button is still down, and ends wherever the button comes up.
   const onRowDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return;
     isPanning.current = true;
     panMoved.current = false;
     panStartX.current = e.clientX;
     lastPanX.current = e.clientX;
+    // Scrolls by the *incremental* mouse delta each move, against whatever
+    // scrollLeft actually is right now - not a fixed "scrollLeft at mousedown
+    // minus total delta" baseline. That baseline goes stale the instant the
+    // browser clamps scrollLeft at either end, so dragging further in the same
+    // direction keeps computing a target past the clamp; reversing direction
+    // then has to "use up" that whole overshoot before the row visibly moves
+    // again, which is the sticking/dead-zone feeling at the ends.
+    const onMove = (ev: MouseEvent) => {
+      if (!isPanning.current || !rowRef.current) return;
+      if (Math.abs(ev.clientX - panStartX.current) > 4) panMoved.current = true;
+      rowRef.current.scrollLeft -= ev.clientX - lastPanX.current;
+      lastPanX.current = ev.clientX;
+    };
+    const onUp = () => {
+      isPanning.current = false;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("blur", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("blur", onUp);
   };
-  // Scrolls by the *incremental* mouse delta each move, against whatever
-  // scrollLeft actually is right now - not a fixed "scrollLeft at mousedown
-  // minus total delta" baseline. That baseline goes stale the instant the
-  // browser clamps scrollLeft at either end, so dragging further in the same
-  // direction keeps computing a target past the clamp; reversing direction
-  // then has to "use up" that whole overshoot before the row visibly moves
-  // again, which is the sticking/dead-zone feeling at the ends.
-  const onRowMove = (e: React.MouseEvent) => {
-    if (!isPanning.current || !rowRef.current) return;
-    if (Math.abs(e.clientX - panStartX.current) > 4) panMoved.current = true;
-    rowRef.current.scrollLeft -= e.clientX - lastPanX.current;
-    lastPanX.current = e.clientX;
-  };
-  const onRowUp = () => {
-    isPanning.current = false;
-  };
+
+  // The mouse wheel scrolls the row sideways (Ctrl+wheel stays the zoom).
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || row.scrollWidth <= row.clientWidth) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (delta === 0) return;
+      e.preventDefault();
+      row.scrollLeft += e.deltaMode === 1 ? delta * 40 : delta;
+    };
+    row.addEventListener("wheel", onWheel, { passive: false });
+    return () => row.removeEventListener("wheel", onWheel);
+  }, []);
 
   const select = (i: number) => {
     if (panMoved.current) {
@@ -153,9 +195,6 @@ export function TabBar({
         className="tab-row"
         ref={rowRef}
         onMouseDown={onRowDown}
-        onMouseMove={onRowMove}
-        onMouseUp={onRowUp}
-        onMouseLeave={onRowUp}
       >
         {tabs.map((tab, i) => {
           const renaming = renamingIndex === i;
@@ -251,6 +290,25 @@ export function TabBar({
                 {tab.favorite && <span className="menu-fav" title="Favorita" />}
               </button>
             ))}
+            {shelf.length > 0 && (
+              <>
+                <div className="menu-sep" />
+                <div className="menu-heading">Outras notas</div>
+                {[...shelf]
+                  .sort((a, b) => b.updatedAt - a.updatedAt)
+                  .map((note) => (
+                    <button
+                      key={note.id}
+                      className="menu-item"
+                      title="Abrir numa guia"
+                      onClick={() => onOpenShelved(note.id)}
+                    >
+                      <span className="menu-item-label">{note.title.trim() || "Sem título"}</span>
+                      {note.favorite && <span className="menu-fav" title="Favorita" />}
+                    </button>
+                  ))}
+              </>
+            )}
           </div>
         </>
       )}

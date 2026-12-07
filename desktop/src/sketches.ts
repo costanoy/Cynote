@@ -49,7 +49,13 @@ function safeAnchor(v: unknown): SketchAnchor | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const a = v as Record<string, unknown>;
   if (!isNum(a.line) || !Number.isInteger(a.line) || a.line < 0 || a.line > 1e7 || !isNum(a.dy)) return undefined;
-  return { line: a.line, dy: a.dy };
+  const anchor: SketchAnchor = { line: a.line, dy: a.dy };
+  if (isNum(a.col) && Number.isInteger(a.col) && a.col >= 0 && a.col <= 1e7 && isNum(a.dx) && isNum(a.rowDy)) {
+    anchor.col = a.col;
+    anchor.dx = a.dx;
+    anchor.rowDy = a.rowDy;
+  }
+  return anchor;
 }
 
 function safeOps(list: unknown): SketchOp[] | undefined {
@@ -82,14 +88,76 @@ const lineCount = (text: string) => {
   return n;
 };
 
+/** Where each line of `text` starts. */
+function lineStarts(text: string): number[] {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
+  return starts;
+}
+
+/** The line (0-based) holding offset `pos`. */
+function lineOfOffset(starts: number[], pos: number): number {
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (starts[mid] <= pos) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+/** Follows offsets in `oldBody` into `newBody` across one changed stretch:
+ * text typed before an offset pushes it along, and an offset inside text
+ * that was replaced stays within what replaced it. */
+function offsetMapper(oldBody: string, newBody: string): (pos: number) => number {
+  const shortest = Math.min(oldBody.length, newBody.length);
+  let start = 0;
+  while (start < shortest && oldBody.charCodeAt(start) === newBody.charCodeAt(start)) start++;
+  let tail = 0;
+  while (
+    tail < shortest - start &&
+    oldBody.charCodeAt(oldBody.length - 1 - tail) === newBody.charCodeAt(newBody.length - 1 - tail)
+  )
+    tail++;
+  const oldEnd = oldBody.length - tail;
+  const newEnd = newBody.length - tail;
+  return (pos) => (pos < start ? pos : pos >= oldEnd ? pos + (newEnd - oldEnd) : Math.min(pos, newEnd));
+}
+
+/** Drawings made on the text follow their character through the edit. */
+function shiftOnText(sketches: NoteSketch[], oldBody: string, newBody: string): NoteSketch[] {
+  const map = offsetMapper(oldBody, newBody);
+  const oldStarts = lineStarts(oldBody);
+  const newStarts = lineStarts(newBody);
+  let changed = false;
+  const next = sketches.map((s) => {
+    const a = s.anchor;
+    if (!a || a.col === undefined) return s;
+    const line = Math.min(a.line, oldStarts.length - 1);
+    const lineEnd = line + 1 < oldStarts.length ? oldStarts[line + 1] - 1 : oldBody.length;
+    const pos = map(Math.min(oldStarts[line] + a.col, lineEnd));
+    const newLine = lineOfOffset(newStarts, pos);
+    const col = pos - newStarts[newLine];
+    if (newLine === a.line && col === a.col) return s;
+    changed = true;
+    return { ...s, anchor: { ...a, line: newLine, col } };
+  });
+  return changed ? next : sketches;
+}
+
 /**
  * Keeps drawings on their lines when the text changes from `oldBody` to
  * `newBody`: lines added or removed above a drawing move it along, and one
- * whose own line was removed settles where the removal happened.
+ * whose own line was removed settles where the removal happened. A drawing
+ * made on the text keeps to its character instead.
  */
 export function shiftSketchAnchors<T extends NoteSketch[] | undefined>(sketches: T, oldBody: string, newBody: string): T {
-  if (!sketches || !sketches.some((s) => s.anchor)) return sketches;
-  if (lineCount(oldBody) === lineCount(newBody)) return sketches;
+  if (!sketches || !sketches.some((s) => s.anchor) || oldBody === newBody) return sketches;
+  const onText = sketches.some((s) => s.anchor?.col !== undefined);
+  const byLine = sketches.some((s) => s.anchor && s.anchor.col === undefined);
+  const shifted = onText ? shiftOnText(sketches, oldBody, newBody) : sketches;
+  if (!byLine || lineCount(oldBody) === lineCount(newBody)) return shifted as T;
   const a = oldBody.split("\n");
   const b = newBody.split("\n");
   const shortest = Math.min(a.length, b.length);
@@ -101,8 +169,8 @@ export function shiftSketchAnchors<T extends NoteSketch[] | undefined>(sketches:
   const newEnd = b.length - tail;
 
   let changed = false;
-  const next = sketches.map((s) => {
-    if (!s.anchor) return s;
+  const next = shifted.map((s) => {
+    if (!s.anchor || s.anchor.col !== undefined) return s;
     const line = s.anchor.line;
     let moved = line;
     if (line >= oldEnd) moved = line + (newEnd - oldEnd);
@@ -112,5 +180,5 @@ export function shiftSketchAnchors<T extends NoteSketch[] | undefined>(sketches:
     changed = true;
     return { ...s, anchor: { ...s.anchor, line: moved } };
   });
-  return (changed ? next : sketches) as T;
+  return (changed ? next : shifted) as T;
 }

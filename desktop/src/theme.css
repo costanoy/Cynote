@@ -40,21 +40,21 @@ body {
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --page: #edf2e8;
-  --page-2: #e1e8db;
-  --page-3: #d6dfd0;
-  --rule: #cbd9c6;
-  --edge: #c3cfbe;
-  --ink: #262b27;
-  --ink-soft: #59625a;
-  --ink-faint: #67716a;
-  --accent: #2350c0;
+  --page: #e3e8de;
+  --page-2: #d7ded1;
+  --page-3: #ccd5c6;
+  --rule: #c1cfbc;
+  --edge: #b9c5b4;
+  --ink: #1f2420;
+  --ink-soft: #535c54;
+  --ink-faint: #5f6962;
+  --accent: #1d49b9;
   --on-accent: #ffffff;
-  --accent-soft: rgba(35, 80, 192, 0.12);
-  --selection: rgba(35, 80, 192, 0.2);
+  --accent-soft: rgba(29, 73, 185, 0.12);
+  --selection: rgba(29, 73, 185, 0.2);
   --selection-blur: rgba(38, 43, 39, 0.1);
   --margin: #c9463d;
-  --margin-ink: #b23a31;
+  --margin-ink: #ab332b;
   --amber: #b7791f;
   --match: rgba(214, 160, 52, 0.32);
   --match-current: rgba(214, 160, 52, 0.62);
@@ -75,11 +75,11 @@ body {
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #18201b;
-  --page-2: #111713;
-  --page-3: #0c110e;
-  --rule: #26312a;
-  --edge: #2d3a31;
+  --page: #111914;
+  --page-2: #0b100c;
+  --page-3: #060b08;
+  --rule: #1f2a23;
+  --edge: #26322a;
   --ink: #dce5da;
   --ink-soft: #9aa79b;
   --ink-faint: #7c8a7f;
@@ -391,7 +391,10 @@ button:focus {
   left: 50%;
   bottom: 14px;
   z-index: 60;
-  transform: translateX(-50%);
+  /* Centered with `translate`, not `transform`: the entrance animation moves
+     `transform`, and while it ran the toast sat half its width to the right,
+     then jumped to the middle when it ended. */
+  translate: -50% 0;
   display: flex;
   align-items: center;
   gap: 14px;

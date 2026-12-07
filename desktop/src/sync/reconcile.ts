@@ -31,7 +31,7 @@ export type ReconcileInput = {
 };
 
 export type ReconcileOutput = {
-  /** Notes to create or replace on this device (conflict copies included). */
+  /** Notes to create or replace on this device. */
   upserts: LocalNote[];
   /** Notes deleted on another device: remove here and remember as deleted. */
   removals: { id: string; deletedAt: number }[];
@@ -79,20 +79,10 @@ export function validRemote(v: unknown): RemoteNote | null {
   return out;
 }
 
-function hasUniqueLines(loser: string, winner: string): boolean {
-  if (loser.trim() === "") return false;
-  const kept = new Set(winner.split("\n").map((l) => l.trim()));
-  return loser.split("\n").some((l) => l.trim() !== "" && !kept.has(l.trim()));
-}
-
-export function conflictTitle(title: string): string {
-  return (title.trim() || "Sem título") + " (conflito)";
-}
-
 type Side = { title: string; body: string; u: number; deleted: boolean };
 
 export function reconcile(input: ReconcileInput): ReconcileOutput {
-  const { me, now } = input;
+  const { me } = input;
   const out: ReconcileOutput = { upserts: [], removals: [], undeletes: [], push: {}, base: {} };
   const ignored = new Set(input.ignored);
 
@@ -112,14 +102,6 @@ export function reconcile(input: ReconcileInput): ReconcileOutput {
 
   const toRemote = (s: Side, p: string): RemoteNote =>
     s.deleted ? { t: "", b: "", u: s.u, d: me, p, x: true } : { t: s.title, b: s.body, u: s.u, d: me, p };
-
-  const addCopy = (title: string, body: string) => {
-    const id = input.newId();
-    const copy: LocalNote = { id, title: conflictTitle(title), body, u: now };
-    out.upserts.push(copy);
-    out.push[id] = toRemote({ ...copy, deleted: false }, "");
-    out.base[id] = { h: noteHash(copy.title, copy.body, false), m: true };
-  };
 
   for (const id of [...ids].sort()) {
     if (ignored.has(id) && !local.has(id)) continue;
@@ -191,16 +173,15 @@ export function reconcile(input: ReconcileInput): ReconcileOutput {
       continue;
     }
 
-    // Both edited: the later edit stays, the other text survives as a copy.
+    // Both edited: the later edit stays. No "(conflito)" copy of the other
+    // text is made: the owner found them noise and deleted them unread.
     const localWins = L.u > R.u || (L.u === R.u && hL > hR);
     if (localWins) {
       out.push[id] = toRemote(L, hR);
       out.base[id] = { h: hL, m: true };
-      if (hasUniqueLines(R.b, L.body)) addCopy(R.t, R.b);
     } else {
       out.base[id] = { h: hR, m: false };
       out.upserts.push(fromRemote());
-      if (hasUniqueLines(L.body, R.b)) addCopy(L.title, L.body);
     }
   }
 
