@@ -56,7 +56,7 @@
       "operatingSystem": "Windows 10, Windows 11, Android",
       "inLanguage": "pt-BR",
       "downloadUrl": "https://github.com/costanoy/Cynote/releases/latest",
-      "softwareVersion": "0.1.34",
+      "softwareVersion": "1.0.0",
       "sameAs": "https://github.com/costanoy/Cynote",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" },
@@ -77,7 +77,7 @@
         { "@type": "Question", "name": "É grátis mesmo?", "acceptedAnswer": { "@type": "Answer", "text": "É. O Cynote é gratuito, não pede conta e não mostra anúncios." } },
         { "@type": "Question", "name": "Minhas notas vão para algum servidor?", "acceptedAnswer": { "@type": "Answer", "text": "Só se você ligar a sincronização. Aí o título e o texto de cada nota ficam no Firebase Realtime Database, do Google, guardados sob o seu código. As regras do banco não deixam listar os códigos, então só quem tem o código lê ou escreve. Sem código, nenhuma nota sai do aparelho." } },
         { "@type": "Question", "name": "Funciona sem internet?", "acceptedAnswer": { "@type": "Answer", "text": "Funciona. As notas ficam salvas no computador e no celular, e você escreve normalmente. Só a sincronização precisa de internet: quando a conexão volta, ela acontece sozinha." } },
-        { "@type": "Question", "name": "E se eu editar a mesma nota nos dois aparelhos?", "acceptedAnswer": { "@type": "Answer", "text": "Fica a edição mais recente. O texto do outro aparelho só vira uma nota \"(conflito)\" quando tem linhas que não estão na versão que ficou, e nunca aparece mais de uma cópia." } },
+        { "@type": "Question", "name": "E se eu editar a mesma nota nos dois aparelhos?", "acceptedAnswer": { "@type": "Answer", "text": "Fica a edição mais recente, a mesma nos dois aparelhos. Nenhuma cópia de conflito é criada." } },
         { "@type": "Question", "name": "Se eu apagar uma nota, ela some do outro aparelho?", "acceptedAnswer": { "@type": "Answer", "text": "Some. Apagar também sincroniza. A exceção é quando o outro aparelho editou a nota antes de saber da exclusão: uma edição sempre ganha de uma exclusão, e a nota fica." } },
         { "@type": "Question", "name": "Perdi o código. E agora?", "acceptedAnswer": { "@type": "Answer", "text": "Ele aparece nas Configurações de qualquer aparelho que já está conectado, com um botão para copiar." } },
         { "@type": "Question", "name": "Eu sincronizava pelo Wi-Fi. O que mudou?", "acceptedAnswer": { "@type": "Answer", "text": "A sincronização pela rede local saiu: agora é só pela internet, com um código. Se você já tinha um código, ele continua valendo, e as notas que estavam na nuvem com ele chegam na primeira sincronização." } },
@@ -169,8 +169,8 @@
     <p class="row hint">Demonstração: nada sai deste navegador.</p>
     <p class="lead">Fica escondido na bandeja do Windows e aparece na hora com <span class="keys"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>Space</kbd></span>. Escreva com os atalhos do VS Code, feche, e a nota já está no celular.</p>
     <div class="actions">
-      <a class="btn btn-primary btn-lg dl-win" href="https://github.com/costanoy/Cynote/releases/download/v0.1.34/Cynote_0.1.34_x64-setup.exe"><svg class="ico"><use href="#i-windows"/></svg>Baixar para Windows</a>
-      <a class="btn btn-lg dl-android" href="https://github.com/costanoy/Cynote/releases/download/v0.1.34/Cynote_0.1.34.apk"><svg class="ico"><use href="#i-phone"/></svg>Baixar para Android</a>
+      <a class="btn btn-primary btn-lg dl-win" href="https://github.com/costanoy/Cynote/releases/download/v1.0.0/Cynote_1.0.0_x64-setup.exe"><svg class="ico"><use href="#i-windows"/></svg>Baixar para Windows</a>
+      <a class="btn btn-lg dl-android" href="https://github.com/costanoy/Cynote/releases/download/v1.0.0/Cynote_1.0.0.apk"><svg class="ico"><use href="#i-phone"/></svg>Baixar para Android</a>
     </div>
     <p class="row facts">Gratuito, sem conta e sem anúncios. Windows 10 e 11, Android.</p>
   </div>
@@ -263,7 +263,7 @@ café gelado</pre>
     <div><dt>Só pela internet</dt><dd>Wi-Fi ou dados móveis, de onde estiver. Os aparelhos não precisam estar na mesma rede.</dd></div>
     <div><dt>Sem conta</dt><dd>O código é o endereço e a única chave. As regras do banco não deixam listar os códigos: quem não tem o código não lê nem escreve.</dd></div>
     <div><dt>Apagar também vale</dt><dd>Uma nota apagada num aparelho some no outro. Se um lado editou enquanto o outro apagava, a edição fica.</dd></div>
-    <div><dt>Editou nos dois</dt><dd>Fica a edição mais recente. O texto do outro lado vira uma nota “(conflito)” só quando tem linhas que não estão na versão que ficou, e nunca mais de uma cópia.</dd></div>
+    <div><dt>Editou nos dois</dt><dd>Fica a edição mais recente, a mesma nos dois aparelhos. Nenhuma cópia de conflito para apagar depois.</dd></div>
     <div><dt>Quando sincroniza</dt><dd>Ao abrir, ao mostrar a janela, depois de salvar e a cada 30 segundos com o app aberto. Com a janela escondida, nada roda.</dd></div>
     <div><dt>O que viaja</dt><dd>O título e o texto de cada nota. Desenhos e favoritos ficam no computador onde foram feitos.</dd></div>
     <div><dt>Erros à vista</dt><dd>Sem internet ou com o acesso recusado, a barra de status avisa. Nada falha em silêncio.</dd></div>
@@ -323,14 +323,14 @@ Decisões:
   <div class="get">
     <div class="get-col">
       <h3 class="row"><svg class="ico"><use href="#i-windows"/></svg>Windows</h3>
-      <p class="row meta">Versão 0.1.34, instalador de 3,6 MB. Windows 10 e 11.</p>
-      <div class="actions"><a class="btn btn-primary btn-lg dl-win" href="https://github.com/costanoy/Cynote/releases/download/v0.1.34/Cynote_0.1.34_x64-setup.exe"><svg class="ico"><use href="#i-download"/></svg>Baixar para Windows</a></div>
+      <p class="row meta">Versão 1.0.0, instalador de 3,6 MB. Windows 10 e 11.</p>
+      <div class="actions"><a class="btn btn-primary btn-lg dl-win" href="https://github.com/costanoy/Cynote/releases/download/v1.0.0/Cynote_1.0.0_x64-setup.exe"><svg class="ico"><use href="#i-download"/></svg>Baixar para Windows</a></div>
       <p class="body">Depois de instalar, ele fica na bandeja, perto do relógio. Chame com <span class="keys"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>Space</kbd></span>.</p>
     </div>
     <div class="get-col get-android">
       <h3 class="row"><svg class="ico"><use href="#i-phone"/></svg>Android</h3>
-      <p class="row meta">Versão 0.1.34, arquivo .apk de 50 MB. Android 7 ou mais novo.</p>
-      <div class="actions"><a class="btn btn-lg dl-android" href="https://github.com/costanoy/Cynote/releases/download/v0.1.34/Cynote_0.1.34.apk"><svg class="ico"><use href="#i-download"/></svg>Baixar para Android</a></div>
+      <p class="row meta">Versão 1.0.0, arquivo .apk de 50 MB. Android 7 ou mais novo.</p>
+      <div class="actions"><a class="btn btn-lg dl-android" href="https://github.com/costanoy/Cynote/releases/download/v1.0.0/Cynote_1.0.0.apk"><svg class="ico"><use href="#i-download"/></svg>Baixar para Android</a></div>
       <ol class="steps">
         <li>Abra esta página no celular e toque em Baixar para Android.</li>
         <li>Quando o Android pedir, permita instalar apps desta fonte.</li>
@@ -352,7 +352,7 @@ Decisões:
     <details><summary><svg class="ico"><use href="#i-chevron"/></svg>É grátis mesmo?</summary><p>É. O Cynote é gratuito, não pede conta e não mostra anúncios.</p></details>
     <details><summary><svg class="ico"><use href="#i-chevron"/></svg>Minhas notas vão para algum servidor?</summary><p>Só se você ligar a sincronização. Aí o título e o texto de cada nota ficam no Firebase Realtime Database, do Google, guardados sob o seu código. As regras do banco não deixam listar os códigos, então só quem tem o código lê ou escreve. Sem código, nenhuma nota sai do aparelho.</p></details>
     <details><summary><svg class="ico"><use href="#i-chevron"/></svg>Funciona sem internet?</summary><p>Funciona. As notas ficam salvas no computador e no celular, e você escreve normalmente. Só a sincronização precisa de internet: quando a conexão volta, ela acontece sozinha.</p></details>
-    <details><summary><svg class="ico"><use href="#i-chevron"/></svg>E se eu editar a mesma nota nos dois aparelhos?</summary><p>Fica a edição mais recente. O texto do outro aparelho só vira uma nota “(conflito)” quando tem linhas que não estão na versão que ficou, e nunca aparece mais de uma cópia.</p></details>
+    <details><summary><svg class="ico"><use href="#i-chevron"/></svg>E se eu editar a mesma nota nos dois aparelhos?</summary><p>Fica a edição mais recente, a mesma nos dois aparelhos. Nenhuma cópia de conflito é criada.</p></details>
     <details><summary><svg class="ico"><use href="#i-chevron"/></svg>Se eu apagar uma nota, ela some do outro aparelho?</summary><p>Some. Apagar também sincroniza. A exceção é quando o outro aparelho editou a nota antes de saber da exclusão: uma edição sempre ganha de uma exclusão, e a nota fica.</p></details>
     <details><summary><svg class="ico"><use href="#i-chevron"/></svg>Perdi o código. E agora?</summary><p>Ele aparece nas Configurações de qualquer aparelho que já está conectado, com um botão para copiar.</p></details>
     <details><summary><svg class="ico"><use href="#i-chevron"/></svg>Eu sincronizava pelo Wi-Fi. O que mudou?</summary><p>A sincronização pela rede local saiu: agora é só pela internet, com um código. Se você já tinha um código, ele continua valendo, e as notas que estavam na nuvem com ele chegam na primeira sincronização.</p></details>
